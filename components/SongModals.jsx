@@ -26,6 +26,7 @@ import SyncedLyrics from '@/components/SyncedLyrics';
 import LyricSync from '@/components/LyricSync';
 import { decodeFromFile, decodeFromUrl, downloadBlob, encodeWav, formatTime, peaksFromBuffer, safeFilename } from '@/lib/audio';
 import { fileDate } from '@/lib/sorts';
+import { versionLabel } from '@/lib/versions';
 
 const AUDIO_ACCEPT = 'audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.aif,.aiff';
 
@@ -464,7 +465,7 @@ export function SongFacts({ track }) {
   const rows = [
     ['Created', track.created_at ? new Date(track.created_at).toLocaleString() : '—'],
     ['Length', formatTime(track.duration)],
-    ['Made with', track.source === 'ai' ? track.model || 'AI' : track.source === 'edit' ? 'Song Editor' : track.source === 'studio' ? 'Studio' : 'Uploaded recording'],
+    ['Made with', track.source === 'ai' ? (track.model ? `${versionLabel(track.model)} (${track.model})` : 'AI') : track.source === 'edit' ? 'Song Editor' : track.source === 'studio' ? 'Studio' : 'Uploaded recording'],
     ['Version', track.edit_note ? track.edit_note.replace(/^./, (c) => c.toUpperCase()) : 'Original'],
     ['Plays', String(track.plays || 0)],
     ['Visibility', track.is_public ? 'Public' : 'Private'],

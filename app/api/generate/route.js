@@ -48,7 +48,7 @@ export async function POST(req) {
       case 'song': {
         const instrumental = !!body.instrumental;
         if (prompt.length < 3) return jsonError('Describe the song or pick a few styles first.');
-        prediction = await startSong({ prompt, lyrics, instrumental });
+        prediction = await startSong({ prompt, lyrics, instrumental, version: body.version });
         title ||= lyrics.match(/^title:\s*(.+)$/im)?.[1]?.trim() || prompt.slice(0, 60);
         break;
       }
@@ -147,12 +147,14 @@ export async function POST(req) {
         start: body.start ?? null,
         end: body.end ?? null,
         stem: body.stem ?? null,
+        version: prediction.version || null,
         artwork_path: kind === 'cover' || kind === 'mashup' ? parent?.artwork_path || null : null,
       },
     });
     if (error) throw error;
 
-    return Response.json({ id: prediction.id, status: prediction.status, title: title || parent?.title || 'Working', kind });
+    const note = prediction.fellBack ? `Made with ${prediction.versionLabel} (the version you picked isn't available yet)` : null;
+    return Response.json({ id: prediction.id, status: prediction.status, title: title || parent?.title || 'Working', kind, note });
   } catch (e) {
     return jsonError(e.message, 500);
   }

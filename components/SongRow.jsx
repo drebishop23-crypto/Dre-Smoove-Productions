@@ -6,6 +6,7 @@ import { usePlayer } from '@/components/PlayerProvider';
 import TrackArt from '@/components/TrackArt';
 import SongMenu from '@/components/SongMenu';
 import { formatTime } from '@/lib/audio';
+import { versionLabel as modelLabel } from '@/lib/versions';
 
 const REMIX = [
   ['cover', 'Cover', Repeat2],
@@ -38,8 +39,8 @@ const VERSION_LABEL = {
 export function versionLabel(t) {
   if (t.edit_note) return VERSION_LABEL[t.edit_note] || t.edit_note;
   if (t.source === 'ai') {
-    const m = (t.model || '').match(/music-?([\d.]+)/i);
-    return m ? `v${m[1]}` : t.model?.includes('musicgen') ? 'Beat' : 'AI';
+    const label = modelLabel(t.model || '');
+    return label === 'Quick Beat' ? 'Beat' : label;
   }
   return t.source === 'upload' ? 'Upload' : null;
 }

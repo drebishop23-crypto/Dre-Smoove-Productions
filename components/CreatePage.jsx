@@ -24,6 +24,7 @@ import SongRow from '@/components/SongRow';
 import TrackArt from '@/components/TrackArt';
 import { useSongActions } from '@/components/SongActions';
 import { decodeFromFile, encodeWav, formatTime } from '@/lib/audio';
+import { DEFAULT_VERSION, VERSIONS, versionById } from '@/lib/versions';
 
 const STYLE_SUGGESTIONS = [
   'R&B', 'Neo-Soul', 'Hip-Hop', 'Boom Bap', 'Trap', 'Smooth Jazz', 'Sax', 'Gospel', 'Soul', 'Funk', 'Pop', 'Afrobeats',
@@ -203,6 +204,19 @@ export default function CreatePage() {
 
   const [mode, setMode] = useState('custom'); // simple | custom
   const [model, setModel] = useState('song'); // song | instrumental (quick beat)
+  const [version, setVersionState] = useState(DEFAULT_VERSION);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('sp-version');
+      if (saved && VERSIONS.some((v) => v.id === saved)) setVersionState(saved);
+    } catch {}
+  }, []);
+  const setVersion = (v) => {
+    setVersionState(v);
+    try {
+      localStorage.setItem('sp-version', v);
+    } catch {}
+  };
   const [description, setDescription] = useState('');
   const [lyrics, setLyrics] = useState('');
   const [styles, setStyles] = useState('');
@@ -436,8 +450,8 @@ export default function CreatePage() {
               }
             }
             for (let i = 0; i < count; i++) {
-              const res = await api.generate({ ...base, kind: 'song', prompt: desc, lyrics: words.slice(0, LIMIT.lyrics), instrumental: inst, title: base.title || autoTitle, tags: [] });
-              addJob(res, null);
+              const res = await api.generate({ ...base, kind: 'song', version, prompt: desc, lyrics: words.slice(0, LIMIT.lyrics), instrumental: inst, title: base.title || autoTitle, tags: [] });
+              addJob(res, res.note || null);
             }
             setJobs((js) => js.filter((j) => j.id !== placeholder.id));
           } catch (err) {
@@ -452,12 +466,12 @@ export default function CreatePage() {
         if (fullPrompt.length < 3) throw new Error('Add some styles (genre, mood, instruments).');
         if (!instrumental && lyrics.trim().length < 10 && !window.confirm('No lyrics yet. Let the AI write them?')) return;
         for (let i = 0; i < versions; i++)
-          runs.push({ kind: 'song', prompt: fullPrompt, lyrics: instrumental ? '' : lyrics, instrumental, tags: styles.split(',').map((s) => s.trim()).filter(Boolean) });
+          runs.push({ kind: 'song', version, prompt: fullPrompt, lyrics: instrumental ? '' : lyrics, instrumental, tags: styles.split(',').map((s) => s.trim()).filter(Boolean) });
       }
 
       for (const body of runs) {
         const res = await api.generate({ ...base, ...body, title: body.title || base.title });
-        addJob(res, REMIX_INFO[body.kind] ? `${REMIX_INFO[body.kind].title} in progress` : null);
+        addJob(res, res.note || (REMIX_INFO[body.kind] ? `${REMIX_INFO[body.kind].title} in progress` : null));
       }
     } catch (e) {
       setError(e.message);
@@ -527,17 +541,31 @@ export default function CreatePage() {
             <label className="relative">
               <select
                 aria-label="Model"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                disabled={!!remix || mode === 'simple'}
+                value={model === 'instrumental' && mode !== 'simple' ? 'beat' : version}
+                onChange={(e) => {
+                  if (e.target.value === 'beat') return setModel('instrumental');
+                  setModel('song');
+                  setVersion(e.target.value);
+                }}
+                disabled={!!remix}
+                title={versionById(version).blurb}
                 className="field appearance-none rounded-full py-1.5 pl-3 pr-8 text-xs font-semibold"
               >
-                <option value="song">MiniMax 2.6 · full songs</option>
-                <option value="instrumental">Quick Beat · 30s</option>
+                {VERSIONS.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}{v.pro ? ' ✦' : ''}
+                  </option>
+                ))}
+                {mode !== 'simple' && <option value="beat">Quick Beat · 30s</option>}
               </select>
               <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400" />
             </label>
           </div>
+          {!remix && !(model === 'instrumental' && mode !== 'simple') && (
+            <p className="-mt-2 text-right text-[11px] text-ink-400">
+              <span className="font-semibold text-gold">{versionById(version).label}</span> · {versionById(version).blurb} Yours to download and release.
+            </p>
+          )}
 
           {remixInfo && source && (
             <div className="rounded-2xl border border-gold/40 bg-gold/5 p-3">

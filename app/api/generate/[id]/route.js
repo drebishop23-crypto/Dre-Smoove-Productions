@@ -87,9 +87,10 @@ export async function GET(_req, { params }) {
 
     if (!TRACK_KINDS.includes(kind)) throw new Error('Unknown job type.');
 
-    const type = await copyToR2(src, `ai/${gen.id}.mp3`);
-    const ext = type.includes('wav') ? 'wav' : 'mp3';
-    const path = `ai/${gen.id}.mp3`;
+    // Pro versions come back as lossless WAV; keep the right file extension
+    const ext = /\.wav(\?|$)/i.test(src) ? 'wav' : /\.flac(\?|$)/i.test(src) ? 'flac' : 'mp3';
+    const path = `ai/${gen.id}.${ext}`;
+    await copyToR2(src, path);
     let parent = null;
     if (gen.parent_id) ({ data: parent } = await sb.from('sp_tracks').select('*').eq('id', gen.parent_id).single());
 
