@@ -61,6 +61,7 @@ const FILTERS = [
   ['lyrics', 'Has lyrics', (t) => !!t.lyrics],
   ['instrumental', 'Instrumental', (t) => !!t.instrumental],
   ['pinned', 'Pinned', (t) => !!t.pinned],
+  ['test', 'Test songs', (t) => (t.tags || []).includes('TEST')],
 ];
 
 const SORTS = {
@@ -233,6 +234,25 @@ export default function LibraryPage() {
   const [trash, setTrash] = useState(null);
   const [trashBusy, setTrashBusy] = useState(null);
   const [videoBusy, setVideoBusy] = useState(null);
+  const [clearingTests, setClearingTests] = useState(false);
+  const testSongs = songs.filter((t) => (t.tags || []).includes('TEST'));
+  // Test songs are deleted for good (they skip Trash), files and all
+  const clearTests = async () => {
+    if (!window.confirm(`Delete all ${testSongs.length} test songs for good? Your real songs aren't touched.`)) return;
+    setClearingTests(true);
+    try {
+      for (const t of testSongs) {
+        await api.deleteTrack(t.id);
+        await api.deleteForever(t.id);
+        setSongs((s) => s.filter((x) => x.id !== t.id));
+      }
+      actions.flash('Test songs deleted');
+    } catch (e) {
+      actions.flash(e.message);
+    } finally {
+      setClearingTests(false);
+    }
+  };
 
   const { actions, modals } = useSongActions({
     onUpdate: (t) => {
@@ -356,6 +376,11 @@ export default function LibraryPage() {
         <div className="flex items-center justify-between px-1 text-xs text-ink-400">
           <span className="font-mono">{filtered.length} songs · {formatTime(filtered.reduce((s, t) => s + (Number(t.duration) || 0), 0))}</span>
           <div className="flex gap-1">
+            {testSongs.length > 0 && (
+              <button type="button" className="btn px-2 py-1 text-xs text-neon-amber hover:text-white" disabled={clearingTests} onClick={clearTests}>
+                {clearingTests ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} Delete all test songs ({testSongs.length})
+              </button>
+            )}
             <button type="button" className="btn px-2 py-1 text-xs text-ink-300 hover:text-white" disabled={!filtered.length} onClick={() => playTrack(filtered[0], filtered)}>
               <Play className="h-3.5 w-3.5" fill="currentColor" /> Play all
             </button>

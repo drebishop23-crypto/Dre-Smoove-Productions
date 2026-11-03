@@ -1,6 +1,7 @@
 import { admin, withUrls, jsonError } from '@/lib/supabase-admin';
 import { getPrediction, outputUrl, outputUrls } from '@/lib/replicate';
 import { putObject, playUrl } from '@/lib/r2';
+import { isTestId, testFile, testPrediction } from '@/lib/testEngine';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 26;
@@ -9,6 +10,11 @@ const TRACK_KINDS = ['song', 'instrumental', 'cover', 'mashup', 'inspiration', '
 const CLIP_KINDS = ['extend', 'replace'];
 
 async function copyToR2(src, path) {
+  if (src.startsWith('test:')) {
+    const { bytes, type } = testFile(src);
+    await putObject(path, bytes, type);
+    return type;
+  }
   const res = await fetch(src);
   if (!res.ok) throw new Error(`Could not fetch the AI result (${res.status}).`);
   const type = res.headers.get('content-type') || 'audio/mpeg';
@@ -36,7 +42,7 @@ export async function GET(_req, { params }) {
       return Response.json({ status: 'succeeded', kind, clip_url: await playUrl(gen.result.path, 3600) });
     }
 
-    const p = await getPrediction(params.id);
+    const p = isTestId(params.id) ? testPrediction(gen) : await getPrediction(params.id);
 
     if (p.status === 'failed' || p.status === 'canceled') {
       await sb.from('sp_generations').update({ status: p.status, error: p.error || null }).eq('id', gen.id);

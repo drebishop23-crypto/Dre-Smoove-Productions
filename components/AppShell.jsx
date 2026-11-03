@@ -1,8 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect } from 'react';
-import { markOwner } from '@/lib/owner';
+import { useEffect, useState } from 'react';
+import { isOwner, markOwner } from '@/lib/owner';
+import { isTestMode, setTestMode } from '@/lib/testMode';
 import { AudioWaveform, Library, Link2, SlidersHorizontal, Sparkles, UserRound } from 'lucide-react';
 import { PlayerProvider, usePlayer } from '@/components/PlayerProvider';
 import PlayerBar from '@/components/PlayerBar';
@@ -70,6 +71,43 @@ function NowPlayingMini() {
   );
 }
 
+// Test Mode: song making uses the free test engine (placeholder tracks tagged TEST)
+function useTestMode() {
+  const [on, setOn] = useState(false);
+  const [owner, setOwner] = useState(false);
+  useEffect(() => {
+    const sync = () => {
+      setOn(isTestMode());
+      setOwner(isOwner());
+    };
+    sync();
+    window.addEventListener('sp-test-mode', sync);
+    return () => window.removeEventListener('sp-test-mode', sync);
+  }, []);
+  return { on, owner, toggle: () => setTestMode(!on) };
+}
+
+function TestModeSwitch({ test, compact }) {
+  if (!test.owner) return null;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={test.on}
+      onClick={test.toggle}
+      title="Test Mode uses a free test engine so you can try every feature without paying for AI"
+      className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+        test.on ? 'border-neon-amber bg-neon-amber/15 text-neon-amber' : 'border-ink-700 text-ink-400 hover:text-white'
+      }`}
+    >
+      <span className={`relative h-4 w-7 rounded-full transition ${test.on ? 'bg-neon-amber' : 'bg-ink-700'}`}>
+        <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${test.on ? 'left-3.5' : 'left-0.5'}`} />
+      </span>
+      {compact ? 'Test' : 'Test Mode'}
+    </button>
+  );
+}
+
 function Shell({ children }) {
   const pathname = usePathname() || '/create';
   // Your working pages mark this device as yours (visitors only see Profile and song pages)
@@ -77,6 +115,7 @@ function Shell({ children }) {
     if (!/^\/(profile|song)(\/|$)/.test(pathname) && pathname !== '/') markOwner();
   }, [pathname]);
   const { current } = usePlayer();
+  const test = useTestMode();
 
   return (
     <div className="flex h-full min-h-screen">
@@ -112,6 +151,9 @@ function Shell({ children }) {
           })}
         </nav>
         <div className="mt-auto flex flex-col gap-3">
+          <div className="px-1">
+            <TestModeSwitch test={test} />
+          </div>
           <div className="label px-1">Now playing</div>
           <NowPlayingMini />
           <p className="px-1 text-[11px] text-ink-500">Private studio · personal use only</p>
@@ -122,7 +164,13 @@ function Shell({ children }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-ink-800 bg-ink-950/85 px-4 py-3 backdrop-blur md:hidden">
           <Brand compact />
+          <TestModeSwitch test={test} compact />
         </header>
+        {test.on && test.owner && (
+          <div role="status" className="border-b border-neon-amber/40 bg-neon-amber/10 px-4 py-2 text-center text-xs text-neon-amber md:px-8">
+            Test Mode is on. New songs, covers, extends, stems and MIDI come from the free test engine (placeholder music tagged TEST). Lyrics, cover art and videos still use the real AI. Turn it off to make real songs.
+          </div>
+        )}
         <main className={`min-w-0 flex-1 px-4 pt-5 md:px-8 md:pt-8 ${current ? 'pb-44 md:pb-32' : 'pb-24 md:pb-10'}`}>
           {children}
         </main>
