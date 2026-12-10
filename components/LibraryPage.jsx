@@ -846,7 +846,7 @@ export default function LibraryPage() {
             <SlidersHorizontal className="h-4 w-4" /> <span className="hidden sm:inline">Studio</span>
           </Link>
           <button type="button" className="btn-ghost h-10 rounded-full" onClick={() => setShowUpload(true)}>
-            <Upload className="h-4 w-4" /> Audio
+            <Upload className="h-4 w-4" /> Upload
           </button>
           <button type="button" className={`btn-ghost h-10 w-10 rounded-full !px-0 ${tab === 'trash' ? '!border-white !text-white' : ''}`} onClick={() => go('trash')} aria-label="Trash" title="Trash">
             <Trash2 className="h-4 w-4" />
